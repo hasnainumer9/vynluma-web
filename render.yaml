@@ -1,0 +1,14 @@
+# Render Blueprint (New + → Blueprint → pick this repo).
+# Starter stays awake 24/7 (needed for Muse's unattended calls).
+# Change to "free" to test at no cost (it sleeps after 15 min idle).
+services:
+  - type: web
+    name: vynluma-web
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: API_KEY
+        sync: false   # optional: set a value to require the X-Api-Key header

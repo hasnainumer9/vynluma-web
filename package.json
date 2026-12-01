@@ -1,0 +1,14 @@
+{
+  "name": "vynluma-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vynluma Web — RedNote (Xiaohongshu) downloader. Photos, videos and live photos without watermark. No login.",
+  "main": "server.js",
+  "type": "commonjs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "dependencies": {}
+}

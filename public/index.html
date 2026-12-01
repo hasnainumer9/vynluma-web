@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Vynluma Web — RedNote Downloader</title>
+<style>
+  :root {
+    --indigo: #101745; --indigo-2: #182159; --mint: #24E7D4; --cyan: #5FCEFF;
+    --violet: #BAA8FF; --cloud: #F6F8FF; --line: rgba(255,255,255,.1);
+    --muted: #9aa3d0; --ok: #39d98a; --bad: #ff7a8a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Lato", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 80% -10%, #1b2566 0, transparent 60%), var(--indigo);
+    background-color: var(--indigo); color: var(--cloud); min-height: 100vh;
+  }
+  header { display: flex; align-items: center; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, var(--mint), var(--cyan) 55%, var(--violet)); }
+  h1 { font-size: 17px; margin: 0; font-weight: 800; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  main { padding: 28px 24px 60px; max-width: 980px; margin: 0 auto; }
+  .card { background: var(--indigo-2); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  form { display: flex; gap: 10px; flex-wrap: wrap; }
+  input, button, a.btn { font: inherit; }
+  input[type=text] {
+    flex: 1 1 420px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: #0d1437; color: var(--cloud); outline: none; min-width: 0;
+  }
+  input:focus { border-color: var(--cyan); }
+  button, a.btn {
+    padding: 12px 18px; border-radius: 10px; border: none; cursor: pointer; font-weight: 800;
+    color: #0d1437; background: linear-gradient(135deg, var(--mint), var(--cyan)); text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  button.ghost { background: transparent; color: var(--cloud); border: 1px solid var(--line); font-weight: 700; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 2px 0; }
+  #status { margin: 18px 2px; font-size: 14px; min-height: 20px; }
+  #status.error { color: var(--bad); }
+  #status.ok { color: var(--ok); }
+  #result[hidden] { display: none; }
+  .meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .meta h2 { font-size: 17px; margin: 0; flex: 1 1 300px; }
+  .meta .by { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .item { background: #0d1437; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .thumb { aspect-ratio: 3/4; background: #0a1030 center/cover no-repeat; position: relative; }
+  .tag { position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 800; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 99px; background: rgba(13,20,55,.85); color: var(--mint); }
+  .item a.btn { margin: 10px; padding: 9px 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"></div>
+  <div>
+    <h1>Vynluma Web</h1>
+    <div class="sub">RedNote downloader · no watermark · no login</div>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <form id="form" autocomplete="off">
+      <label for="url" style="position:absolute;left:-9999px">RedNote link</label>
+      <input id="url" name="url" type="text" placeholder="Paste a RedNote (Xiaohongshu) post link or share text" aria-label="RedNote link">
+      <button id="get" type="submit">Get media</button>
+    </form>
+    <p class="hint">Works with xiaohongshu.com and xhslink.com links. Use the full share link so it includes the post's token.</p>
+  </div>
+
+  <div id="status" role="status" aria-live="polite"></div>
+
+  <section id="result" class="card" hidden>
+    <div class="meta">
+      <h2 id="title"></h2>
+      <span class="by" id="author"></span>
+      <button id="download-all" type="button">Download all</button>
+      <button id="clear" type="button" class="ghost">New link</button>
+    </div>
+    <div class="grid" id="items"></div>
+  </section>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let current = null;
+
+  function setStatus(msg, cls) { const s = $('status'); s.textContent = msg || ''; s.className = cls || ''; }
+
+  function render(data) {
+    current = data;
+    $('title').textContent = data.title || 'RedNote post ' + data.id;
+    $('author').textContent = data.author ? 'by ' + data.author : '';
+    const box = $('items'); box.innerHTML = '';
+    data.items.forEach((it, i) => {
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.dataset.kind = it.kind;
+      const th = document.createElement('div');
+      th.className = 'thumb';
+      if (it.thumb) th.style.backgroundImage = 'url("' + it.thumb + '")';
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = it.kind === 'live' ? 'Live photo' : it.kind;
+      th.appendChild(tag);
+      const a = document.createElement('a');
+      a.className = 'btn download-item';
+      a.id = 'download-' + (i + 1);
+      a.href = it.download;
+      a.setAttribute('download', '');
+      a.textContent = 'Download ' + (it.kind === 'image' ? 'photo' : it.kind === 'live' ? 'live video' : 'video') + ' ' + (i + 1);
+      el.append(th, a);
+      box.appendChild(el);
+    });
+    $('result').hidden = false;
+    const v = data.items.filter((x) => x.kind !== 'image').length;
+    const p = data.items.length - v;
+    setStatus('Found ' + [p ? p + ' photo(s)' : '', v ? v + ' video(s)' : ''].filter(Boolean).join(' and ') + '. Ready to download.', 'ok');
+  }
+
+  async function resolve(text) {
+    $('get').disabled = true; $('result').hidden = true; current = null;
+    setStatus('Reading the post…');
+    try {
+      const r = await fetch('/api/resolve?url=' + encodeURIComponent(text));
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Something went wrong.');
+      render(data);
+    } catch (e) {
+      setStatus(e.message, 'error');
+    } finally {
+      $('get').disabled = false;
+    }
+  }
+
+  function trigger(href) {
+    const a = document.createElement('a');
+    a.href = href; a.setAttribute('download', ''); a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = $('url').value.trim();
+    if (!t) return setStatus('Paste a RedNote link first.', 'error');
+    resolve(t);
+  });
+
+  $('download-all').addEventListener('click', async () => {
+    if (!current) return;
+    const btn = $('download-all'); btn.disabled = true;
+    for (let i = 0; i < current.items.length; i++) {
+      setStatus('Starting download ' + (i + 1) + ' of ' + current.items.length + '…');
+      trigger(current.items[i].download);
+      await new Promise((r) => setTimeout(r, 900));
+    }
+    setStatus('All ' + current.items.length + ' download(s) started. Check your Downloads folder.', 'ok');
+    btn.disabled = false;
+  });
+
+  $('clear').addEventListener('click', () => {
+    $('url').value = ''; $('result').hidden = true; current = null; setStatus(''); $('url').focus();
+  });
+
+  // Open with ?url=<link> to load a post straight away (handy for agents).
+  const pre = new URLSearchParams(location.search).get('url');
+  if (pre) { $('url').value = pre; resolve(pre); }
+})();
+</script>
+</body>
+</html>
